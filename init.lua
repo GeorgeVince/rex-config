@@ -9,6 +9,46 @@ rex.bind("ctrl+s>w", "session.switch")
 rex.bind("ctrl+s>shift+n", "session.new")
 rex.bind("ctrl+s>shift+w", "session.rename")
 rex.bind("ctrl+s>shift+d", "session.close")
+-- ctrl+s up/down walk the sidebar list: tabs, then on into the next/previous session.
+-- (was Herdr's previous_agent/next_agent)
+-- ponytail: assumes session.list order = sidebar order (true by default); stops at the ends.
+local function step(ctx, delta)
+  local v = rex.session.view{}
+  local n, i = #v.windows, 1
+  for k, w in ipairs(v.windows) do
+    if w.window_id == v.active_window_id then i = k end
+  end
+  if i + delta >= 1 and i + delta <= n then
+    return rex.client.queue("session.select", { session_id = v.session_id, window_id = v.windows[i + delta].window_id })
+  end
+  local sessions = rex.call("session.list").sessions
+  for k, s in ipairs(sessions) do
+    if s.session_id == v.session_id and sessions[k + delta] then
+      local target = sessions[k + delta].session_id
+      -- attach to read the other session's tabs; session.view refuses unattached sessions
+      local r = rex.call("session.attach", { session_id = target })
+      local ws = r and (r.view or r).windows or {}
+      local w = ws[delta > 0 and 1 or #ws]
+      return rex.client.queue("session.select", { session_id = target, window_id = w and w.window_id })
+    end
+  end
+end
+-- `stay` also enters nav mode, so plain up/down (or k/j) keep going until esc.
+local function nav(delta)
+  return function(ctx, args)
+    step(ctx, delta)
+    if args.stay then rex.client.queue("client.mode.enter", { name = "nav" }) end
+  end
+end
+rex.action{ name = "list_next", title = "Next Tab or Session", args = { stay = "boolean?" }, run = nav(1) }
+rex.action{ name = "list_previous", title = "Previous Tab or Session", args = { stay = "boolean?" }, run = nav(-1) }
+rex.bind("ctrl+s>up", "list_previous", { stay = true })
+rex.bind("ctrl+s>down", "list_next", { stay = true })
+rex.bind("nav/up", "list_previous")
+rex.bind("nav/down", "list_next")
+rex.bind("nav/k", "list_previous")
+rex.bind("nav/j", "list_next")
+rex.bind("nav/enter", "client.mode.exit")
 rex.bind("ctrl+s>g", "pane.go_to") -- currently does nothing, and it's missing from the palette too (Rex bug?)
 rex.bind("ctrl+s>a", "client.sidebar.activity.toggle") -- agents view (same as cmd+.)
 
