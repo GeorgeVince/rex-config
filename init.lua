@@ -101,6 +101,24 @@ rex.bind("resize/j", "pane.resize", { direction = "down" })
 rex.bind("resize/k", "pane.resize", { direction = "up" })
 rex.bind("resize/l", "pane.resize", { direction = "right" })
 
+-- ctrl+s o: open the clipboard's path in nvim, in a split above. (Rex won't let us hook link clicks.)
+-- Relative paths resolve against the pane's cwd.
+rex.action{ name = "open_clipboard_in_nvim", title = "Open Clipboard Path in nvim", run = function(ctx)
+  local r = rex.exec{ "pbpaste" }
+  local path = r and r.ok and r.stdout:gsub("^%s+", ""):gsub("%s+$", ""):gsub("^file://[^/]*", "") or ""
+  if path == "" then return end
+  local p = rex.block.call("com.superlogical.terminal", "process", { block_id = ctx.block_id })
+  local cwd = p and p.foreground and p.foreground.cwd or os.getenv("HOME")
+  return rex.session.new_split{
+    anchor_id = ctx.block_id, direction = "vertical", side = "before", focus = true,
+    layout = rex.layout.block{
+      flavor = "com.superlogical.terminal.shell",
+      options = { command = { os.getenv("SHELL") or "zsh", "-lc", 'cd "$2" && exec nvim "$1"', "_", path, cwd } },
+    },
+  }
+end }
+rex.bind("ctrl+s>o", "open_clipboard_in_nvim")
+
 -- Misc
 rex.bind("ctrl+s>shift+r", "client.config.reload")
 rex.bind("ctrl+s>b", "client.sidebar.toggle")
