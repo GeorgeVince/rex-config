@@ -7,6 +7,8 @@ rex="${REX_BIN_DIR:+$REX_BIN_DIR/}rex"
 
 "$rex" do client.theme.import path="$PWD/catppuccin-macchiato.conf"
 "$rex" do client.setting.terminal.advanced_fonts.ligatures value=false
+"$rex" do client.setting.terminal.typography.size value=14
+"$rex" do client.setting.terminal.selection.copy_on_select value=true # pairs with ctrl+s o in init.lua
 
 
 # "Zen": flat classic chrome, no outlines; focus shown by dimming the rest. Roomy, calm cursor.
